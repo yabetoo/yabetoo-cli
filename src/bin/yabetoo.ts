@@ -3,12 +3,15 @@ import { listen } from '../commands/listen.js'
 import { login, logout, status } from '../commands/login.js'
 import { listAccounts, switchAccount } from '../commands/accounts.js'
 
+// Injected at build time from package.json (see tsup.config.ts)
+declare const __VERSION__: string
+
 const program = new Command()
 
 program
   .name('yabetoo')
   .description('Yabetoo CLI for local development and webhook testing')
-  .version('0.1.0')
+  .version(__VERSION__)
 
 // Login command
 program
