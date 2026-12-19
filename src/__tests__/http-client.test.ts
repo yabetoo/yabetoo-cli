@@ -24,64 +24,64 @@ describe('HttpClient', () => {
       json: () => Promise.resolve(responseData),
     })
 
-    const client = new HttpClient('https://webhook.yabetoo.com', 'sk_test_key', 'acct_1')
+    const client = new HttpClient('https://webhook.yabetoo.com', 'eyJ.sso.jwt', 'acct_1')
     const result = await client.registerDevListener('http://localhost:3000', ['payment.succeeded'])
 
     expect(result).toEqual(responseData)
-    expect(mockFetch).toHaveBeenCalledWith(
-      'https://webhook.yabetoo.com/v1/dev/listeners',
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({
-          Authorization: 'ApiKey sk_test_key',
-          'X-Account-Id': 'acct_1',
-        }),
-      })
-    )
+    const [url, init] = mockFetch.mock.calls[0]
+    expect(url).toBe('https://webhook.yabetoo.com/v1/dev/listeners')
+    expect(init.method).toBe('POST')
+    expect(init.headers.Authorization).toBe('Bearer eyJ.sso.jwt')
+    expect(init.headers['X-Account-Id']).toBe('acct_1')
   })
 
-  it('throws on registration failure', async () => {
+  it('surfaces the server error of a 401 with a login hint', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
       status: 401,
-      text: () => Promise.resolve('Unauthorized'),
+      text: () =>
+        Promise.resolve('{"error":"SSO access token required: sign in with `yabetoo login`"}'),
     })
 
-    const client = new HttpClient('https://webhook.yabetoo.com', 'bad_key')
-    await expect(client.registerDevListener('http://localhost:3000', []))
-      .rejects.toThrow('Failed to register dev listener: 401 Unauthorized')
+    const client = new HttpClient('https://webhook.yabetoo.com', 'eyJ.sso.jwt', 'acct_1')
+    await expect(client.registerDevListener('http://localhost:3000', [])).rejects.toThrow(
+      'Failed to register dev listener: 401 SSO access token required: sign in with `yabetoo login` — run "yabetoo login" again'
+    )
   })
 
-  it('sends heartbeat', async () => {
+  it('sends heartbeat with the bearer token', async () => {
     mockFetch.mockResolvedValueOnce({ ok: true, status: 204 })
 
-    const client = new HttpClient('https://webhook.yabetoo.com', 'sk_test_key')
+    const client = new HttpClient('https://webhook.yabetoo.com', 'eyJ.sso.jwt', 'acct_1')
     await client.heartbeat('sess_1')
 
     expect(mockFetch).toHaveBeenCalledWith(
       'https://webhook.yabetoo.com/v1/dev/listeners/sess_1/heartbeat',
-      expect.objectContaining({ method: 'POST' })
+      expect.objectContaining({
+        method: 'POST',
+        headers: { Authorization: 'Bearer eyJ.sso.jwt' },
+      })
     )
   })
 
   it('throws on heartbeat failure', async () => {
     mockFetch.mockResolvedValueOnce({ ok: false, status: 500 })
 
-    const client = new HttpClient('https://webhook.yabetoo.com', 'sk_test_key')
+    const client = new HttpClient('https://webhook.yabetoo.com', 'eyJ.sso.jwt', 'acct_1')
     await expect(client.heartbeat('sess_1')).rejects.toThrow('Heartbeat failed: 500')
   })
 
   it('unregisters without throwing on error', async () => {
     mockFetch.mockRejectedValueOnce(new Error('network error'))
 
-    const client = new HttpClient('https://webhook.yabetoo.com', 'sk_test_key')
+    const client = new HttpClient('https://webhook.yabetoo.com', 'eyJ.sso.jwt', 'acct_1')
     await expect(client.unregister('sess_1')).resolves.toBeUndefined()
   })
 
   it('strips trailing slash from base URL', async () => {
     mockFetch.mockResolvedValueOnce({ ok: true, status: 204 })
 
-    const client = new HttpClient('https://webhook.yabetoo.com/', 'sk_test_key')
+    const client = new HttpClient('https://webhook.yabetoo.com/', 'eyJ.sso.jwt', 'acct_1')
     await client.heartbeat('sess_1')
 
     expect(mockFetch).toHaveBeenCalledWith(
@@ -90,10 +90,10 @@ describe('HttpClient', () => {
     )
   })
 
-  it('returns auth headers', () => {
-    const client = new HttpClient('https://webhook.yabetoo.com', 'sk_test_key')
+  it('returns bearer auth headers for the stream', () => {
+    const client = new HttpClient('https://webhook.yabetoo.com', 'eyJ.sso.jwt', 'acct_1')
     expect(client.getAuthHeaders()).toEqual({
-      Authorization: 'ApiKey sk_test_key',
+      Authorization: 'Bearer eyJ.sso.jwt',
       Accept: 'text/event-stream',
     })
   })

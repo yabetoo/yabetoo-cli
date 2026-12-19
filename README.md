@@ -19,9 +19,13 @@ pnpm build
 
 ### Listen for Webhooks
 
-Forward webhook events to your local development server:
+Forward webhook events to your local development server. `listen` requires a
+`yabetoo login` session and a selected account (`yabetoo switch <account-id>`):
 
 ```bash
+yabetoo login
+yabetoo accounts
+yabetoo switch acct_xxx
 yabetoo listen --forward-to http://localhost:3333/webhooks
 ```
 
@@ -30,7 +34,8 @@ yabetoo listen --forward-to http://localhost:3333/webhooks
   Yabetoo Webhook Listener
   ────────────────────────
 
-info Environment: test
+info Using stored credentials
+Account ID: acct_xxx
 info Webhook service: https://webhook.yabetoo.com
 
 info Registering dev listener...
@@ -55,7 +60,6 @@ Ready! Listening for webhook events...
 ```
 --forward-to <url>           Local URL to forward webhooks (required)
 --events <events>            Filter events (comma-separated, e.g., payment.succeeded,payment.failed)
---api-key <key>              API key (or set YABETOO_API_KEY env var)
 --webhook-service-url <url>  Custom webhook service URL
 --no-heartbeat               Disable heartbeat (session expires sooner)
 ```
@@ -69,9 +73,6 @@ yabetoo listen --forward-to http://localhost:3333/webhooks
 # Listen for specific events
 yabetoo listen --forward-to http://localhost:3333/webhooks --events payment.succeeded,payment.failed
 
-# Use specific API key
-yabetoo listen --forward-to http://localhost:3333/webhooks --api-key sk_test_xxx
-
 # Use local webhook service (development)
 yabetoo listen --forward-to http://localhost:3333/webhooks --webhook-service-url http://localhost:3000
 ```
@@ -80,16 +81,16 @@ yabetoo listen --forward-to http://localhost:3333/webhooks --webhook-service-url
 
 | Variable | Description |
 |----------|-------------|
-| `YABETOO_API_KEY` | Your Yabetoo API key (sk_test_xxx or sk_live_xxx) |
 | `YABETOO_WEBHOOK_SERVICE_URL` | Custom webhook service URL |
 | `YABETOO_SSO_URL` | Yabetoo SSO URL used by `yabetoo login` (default: https://sso.yabetoo.com) |
 | `YABETOO_CLI_OAUTH_CLIENT_ID` | OAuth client id for the device flow (defaults to the production `yabetoo-cli` client; override for a local or staging SSO) |
-| `YABETOO_ACCOUNT_ID` | Account ID (optional, extracted from API key) |
+| `YABETOO_ACCOUNT_ID` | Account ID (optional, overrides the one chosen with `yabetoo switch`) |
 
 ## Authentication
 
-`yabetoo listen` accepts either an API key (`--api-key` / `YABETOO_API_KEY`) or a
-browser login via the OAuth 2.0 device authorization grant (RFC 8628):
+`yabetoo listen` only accepts the SSO session from `yabetoo login` (OAuth 2.0
+device authorization grant, RFC 8628). API keys (`--api-key`, `YABETOO_API_KEY`)
+are no longer accepted by the webhook service.
 
 ```bash
 yabetoo login    # prints a code, opens the SSO verification page in your browser

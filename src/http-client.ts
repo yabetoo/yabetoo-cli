@@ -1,24 +1,19 @@
 import type { RegisterDevListenerResponse, ForwardResult } from './types.js'
 
 /**
- * HTTP client for communicating with Yabetoo Webhook Service
+ * HTTP client for communicating with Yabetoo Webhook Service.
+ * The service only accepts the SSO access token from `yabetoo login`; sessions
+ * are bound to that token, so the same one is used for the session's lifetime.
  */
 export class HttpClient {
   private readonly baseUrl: string
-  private readonly apiKey: string
-  private readonly accountId?: string
-  private readonly authScheme: 'ApiKey' | 'Bearer'
+  private readonly accessToken: string
+  private readonly accountId: string
 
-  constructor(
-    baseUrl: string,
-    apiKey: string,
-    accountId?: string,
-    authScheme: 'ApiKey' | 'Bearer' = 'ApiKey'
-  ) {
+  constructor(baseUrl: string, accessToken: string, accountId: string) {
     this.baseUrl = baseUrl.replace(/\/$/, '')
-    this.apiKey = apiKey
+    this.accessToken = accessToken
     this.accountId = accountId
-    this.authScheme = authScheme
   }
 
   /**
@@ -32,15 +27,22 @@ export class HttpClient {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `${this.authScheme} ${this.apiKey}`,
-        ...(this.accountId ? { 'X-Account-Id': this.accountId } : {}),
+        Authorization: `Bearer ${this.accessToken}`,
+        'X-Account-Id': this.accountId,
       },
       body: JSON.stringify({ forwardTo, events }),
     })
 
     if (!response.ok) {
-      const error = await response.text()
-      throw new Error(`Failed to register dev listener: ${response.status} ${error}`)
+      const body = await response.text()
+      let message = body
+      try {
+        message = (JSON.parse(body) as { error?: string }).error ?? body
+      } catch {
+        // not JSON: keep the raw body
+      }
+      const hint = response.status === 401 ? ' — run "yabetoo login" again' : ''
+      throw new Error(`Failed to register dev listener: ${response.status} ${message}${hint}`)
     }
 
     return response.json() as Promise<RegisterDevListenerResponse>
@@ -53,7 +55,7 @@ export class HttpClient {
     const response = await fetch(`${this.baseUrl}/v1/dev/listeners/${sessionId}/heartbeat`, {
       method: 'POST',
       headers: {
-        Authorization: `${this.authScheme} ${this.apiKey}`,
+        Authorization: `Bearer ${this.accessToken}`,
       },
     })
 
@@ -70,7 +72,7 @@ export class HttpClient {
       await fetch(`${this.baseUrl}/v1/dev/listeners/${sessionId}`, {
         method: 'DELETE',
         headers: {
-          Authorization: `${this.authScheme} ${this.apiKey}`,
+          Authorization: `Bearer ${this.accessToken}`,
         },
       })
     } catch {
@@ -83,7 +85,7 @@ export class HttpClient {
    */
   getAuthHeaders(): Record<string, string> {
     return {
-      Authorization: `${this.authScheme} ${this.apiKey}`,
+      Authorization: `Bearer ${this.accessToken}`,
       Accept: 'text/event-stream',
     }
   }

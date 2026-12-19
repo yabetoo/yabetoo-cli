@@ -32,6 +32,7 @@ export interface DevListenerWebhookMessage {
 export interface ListenOptions {
   forwardTo: string
   events?: string[]
+  /** Refused: the webhook service only accepts the `yabetoo login` session */
   apiKey?: string
   noHeartbeat?: boolean
   webhookServiceUrl?: string
@@ -41,7 +42,6 @@ export interface ListenOptions {
  * Configuration loaded from environment or config file
  */
 export interface Config {
-  apiKey?: string
   webhookServiceUrl: string
   ssoUrl: string
   oauthClientId: string
