@@ -1,4 +1,4 @@
-import { Command } from 'commander'
+import { Command, Option } from 'commander'
 import { listen } from '../commands/listen.js'
 import { login, logout, status } from '../commands/login.js'
 import { listAccounts, switchAccount } from '../commands/accounts.js'
@@ -72,10 +72,8 @@ program
     'Comma-separated list of events to listen for (e.g., payment.succeeded,payment.failed)',
     (value) => value.split(',').map((e) => e.trim())
   )
-  .option(
-    '--api-key <key>',
-    'Yabetoo API key (overrides stored credentials)'
-  )
+  // Kept hidden so old scripts get a clear refusal instead of "unknown option"
+  .addOption(new Option('--api-key <key>').hideHelp())
   .option(
     '--webhook-service-url <url>',
     'Webhook service URL (default: https://webhook.yabetoo.com)'

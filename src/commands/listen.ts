@@ -1,7 +1,7 @@
 import { HttpClient, forwardWebhook } from '../http-client.js'
 import { SSEClient } from '../sse-client.js'
 import { logger } from '../logger.js'
-import { loadConfig, validateApiKey, getEnvironment } from '../config.js'
+import { loadConfig } from '../config.js'
 import { ensureFreshCredentials } from '../oauth.js'
 import type { ListenOptions, DevListenerWebhookMessage } from '../types.js'
 
@@ -9,60 +9,35 @@ import type { ListenOptions, DevListenerWebhookMessage } from '../types.js'
  * Execute the listen command
  */
 export async function listen(options: ListenOptions): Promise<void> {
-  // Load config and merge with options
+  if (options.apiKey) {
+    logger.error('--api-key is no longer supported by "yabetoo listen". Run "yabetoo login" instead.')
+    process.exit(1)
+  }
+
   const config = loadConfig()
+  const credentials = await ensureFreshCredentials(config)
+  if (!credentials) {
+    logger.error('Not logged in. Run "yabetoo login" first.')
+    process.exit(1)
+  }
 
-  // Determine authentication method
-  const apiKey = options.apiKey || config.apiKey
-  const accountId = config.accountId
-  let authMethod: 'api_key' | 'oauth' = 'api_key'
-  let accessToken: string | undefined
-
-  // If no API key provided, try to use stored OAuth credentials (refreshed if needed)
-  if (!apiKey) {
-    const credentials = await ensureFreshCredentials(config)
-    if (credentials) {
-      accessToken = credentials.accessToken
-      authMethod = 'oauth'
-    }
+  const accountId = config.accountId || credentials.accountId
+  if (!accountId) {
+    logger.error('No account selected. Run "yabetoo accounts" then "yabetoo switch <account-id>".')
+    process.exit(1)
   }
 
   const webhookServiceUrl = options.webhookServiceUrl || config.webhookServiceUrl
   const forwardTo = options.forwardTo
   const events = options.events || []
 
-  // Validate authentication
-  if (!apiKey && !accessToken) {
-    logger.error('Not authenticated. Please run "yabetoo login" first or provide --api-key.')
-    process.exit(1)
-  }
-
-  if (apiKey && !validateApiKey(apiKey)) {
-    logger.error('Invalid API key format. API key must start with sk_test_ or sk_live_.')
-    process.exit(1)
-  }
-
-  // Log environment
   logger.banner()
-  if (authMethod === 'oauth') {
-    logger.info('Using stored credentials')
-    if (accountId) {
-      logger.dim(`Account ID: ${accountId}`)
-    }
-  } else {
-    const env = getEnvironment(apiKey!)
-    logger.info(`Environment: ${env}`)
-  }
+  logger.info('Using stored credentials')
+  logger.dim(`Account ID: ${accountId}`)
   logger.info(`Webhook service: ${webhookServiceUrl}`)
   logger.dim('')
 
-  // Create HTTP client with appropriate auth
-  const httpClient = new HttpClient(
-    webhookServiceUrl,
-    apiKey || accessToken!,
-    accountId,
-    authMethod === 'oauth' ? 'Bearer' : 'ApiKey'
-  )
+  const httpClient = new HttpClient(webhookServiceUrl, credentials.accessToken, accountId)
 
   // Register dev listener
   logger.info('Registering dev listener...')
